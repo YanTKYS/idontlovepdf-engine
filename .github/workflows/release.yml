@@ -13,7 +13,9 @@ permissions:
 
 jobs:
   release:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest now resolves to Ubuntu 26.04, which the pinned Playwright
+    # (1.56.0) cannot install Chromium on. Revisit when Playwright is upgraded.
+    runs-on: ubuntu-24.04
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
       GH_TOKEN: ${{ github.token }}
