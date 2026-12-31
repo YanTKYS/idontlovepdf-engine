@@ -468,7 +468,25 @@ console.log(ENGINE_VERSION); // 例: "0.4.0"
 
 `dist/idontlovepdf-engine.js` は Git 管理せず（`.gitignore` 対象）、GitHub Release のassetとして配布します。bundleは`src/`から機械的に再生成できるため、生成物の差分をリポジトリ履歴へ積み上げません。`idontlovepdf-engine.js.sha256`も同じReleaseに添付します。CI（`.github/workflows/ci.yml`）はpush・PRごとに`npm run build`が成功することと`dist/idontlovepdf-engine.js`が生成されることを確認します。
 
-ReleaseはGitHubの **Actions → Release → Run workflow** から実行し、`tag`（例: `v0.4.0`）を入力します。workflowは正式な`main`をcheckoutし、`package.json`とのversion整合性確認、release note抽出、test/buildの完了後にtagとGitHub Releaseを作成します。そのため、tagを事前に作成またはpushする必要はありません。
+ReleaseはGitHubの **Actions → Release → Run workflow** を`main`で実行します。版番号の入力はありません。workflowは実行開始時点の`main`のcommitを固定し、そのcommitの`package.json`からversionとtag名（`v` + version）を決めます。test/buildの完了後にtagとGitHub Releaseを作成するため、tagを事前に作成またはpushする必要はありません。判定と公開の処理は`scripts/release.js`にあります。
+
+次の場合は、何も公開せず理由を表示して停止します。
+
+- `main`以外から実行した
+- versionが`X.Y.Z`形式でない、またはcommit済みの`src/version.js`のversionが`package.json`と一致しない
+- `docs/release-notes.md`に対象versionのH2 sectionがない
+- 対象versionのtagまたはRelease（draftを含む）がすでに存在する
+
+**公開済みのversionは上書きできません。** 修正して出し直す場合は`package.json`のversionを上げてください。
+
+公開は「draft作成 → asset添付 → tag作成 → 公開」の順に行います。途中で失敗するとdraftが残り、同じversionの再実行は停止します。workflowのエラー表示に従い、管理者が次のように対応してください。
+
+| 失敗した時点 | 残るもの | 対応 |
+| --- | --- | --- |
+| draft作成より前（test失敗など） | なし | 原因を解消して再実行 |
+| tag作成より前 | draftのみ | draftを手動で削除して再実行 |
+| tag作成 | draft（tagの有無は要確認） | tagの有無と指すcommitを確認してから判断 |
+| tag作成後の公開 | tagとasset添付済みのdraft | draftを手動で公開（tagは作り直さない） |
 
 GitHub Releaseのtitleと本文のsource of truthは[`docs/release-notes.md`](docs/release-notes.md)です。Release前に対象versionのH2 sectionを同ファイルの先頭側へ追加してください。workflowは対象H2の内容をtitle、その配下から次のH2直前までをbodyとして使用します。
 
@@ -528,6 +546,7 @@ Web Crypto API（`crypto.subtle`）は**あれば使う**位置づけで、必�
 | `src/security/*` | 暗号化 PDF の認証・鍵導出・AES/MD5/RC4 primitives | 内部 |
 | `src/assessment.js` | 評価パイプライン本体。Node 版 CLI とブラウザ PoC で共有 | 内部（PoC専用） |
 | `scripts/build.js` / `scripts/sync-version.js` | bundle 生成・version 同期スクリプト | ビルド専用 |
+| `scripts/release.js` | Release workflow の version 判定・既存版の確認・公開処理 | リリース専用 |
 | `scripts/assess-corpus.js` | 実 PDF corpus 一括評価用 Node CLI | 開発者向けツール |
 | `scripts/diagnose-font-metrics.js` | 実 PDF の font が glyph 幅をどう記述しているか、読めない場合はどの構造が原因かを表示する Node CLI（読み取り専用） | 開発者向けツール |
 | `web/*` | GitHub Pages ブラウザ PoC の実装 | PoC専用 |
